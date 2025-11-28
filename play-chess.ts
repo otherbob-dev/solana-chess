@@ -52,13 +52,22 @@ async function main() {
 
   const printBoard = async () => {
     const game = await program.account.gameState.fetch(gamePda);
-    const pieces = " .PRNBQK..prnbqk"; // 0=.,1=P,2=R,3=N,4=B,5=Q,6=K,9=p,10=r,11=n,12=b,13=q,14=k
+
+    // Toggle emoji output: set env USE_EMOJI=0 to use ASCII instead
+    const USE_EMOJI = process.env.USE_EMOJI !== "0";
+
+    // index = piece id stored on-chain (0..14)
+    const asciiMap = ['.', 'P', 'R', 'N', 'B', 'Q', 'K', '.', '.', 'p', 'r', 'n', 'b', 'q', 'k'];
+    // Unicode chess symbols (white: ♙..♔, black: ♟..♚). Adjust to taste.
+    const emojiMap = ['·', '♙', '♖', '♘', '♗', '♕', '♔', ' ', ' ', '♟', '♜', '♞', '♝', '♛', '♚'];
+
     let boardStr = "\n  a b c d e f g h\n";
     for (let row = 7; row >= 0; row--) {
       boardStr += `${row + 1} `;
       for (let col = 0; col < 8; col++) {
         const p = game.board[row * 8 + col];
-        boardStr += pieces.charAt(p) + " ";
+        const ch = USE_EMOJI ? (emojiMap[p] ?? '?') : (asciiMap[p] ?? '?');
+        boardStr += ch + " ";
       }
       boardStr += `${row + 1}\n`;
     }
@@ -70,13 +79,23 @@ async function main() {
     else if (game.status.blackWins !== undefined) status = "Black Wins!";
 
     boardStr += `Turn: ${game.turn === 0 ? "White (Player1)" : "Black (Player2)"} | Status: ${status}\n`;
+
+    // redraw in the same terminal window
+    console.clear();
     console.log(boardStr);
   };
+  
+  // Subscribe to MoveMade events so the board auto-updates when a move occurs on-chain.
+  // addEventListener returns a listener id; remove it on exit if needed.
+const listenerId = program.addEventListener("gameState", async (_event: any) => {
+  try { await printBoard(); } catch (e) { /* ignore fetch errors */ }
+});
 
-  await printBoard();
+ await printBoard();
+// (listener stays active while process runs)
 
-  // Example moves (will be executed if valid)
-  const exampleMoves = [
+// Example moves (will be executed if valid)
+const exampleMoves = [
     { from: 12, to: 28 }, // e2-e4
     { from: 52, to: 36 }, // e7-e5
     { from: 1, to: 18 },  // b1-c3

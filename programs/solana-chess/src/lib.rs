@@ -36,6 +36,9 @@ pub mod solana_chess {
         game.board[from as usize] = 0;
         game.turn = 1 - game.turn;
 
+        // Emit an event so clients can react immediately (and for easier UI updates)
+        emit!(MoveMade { from, to, player: ctx.accounts.player.key() });
+
         Ok(())
     }
 }
@@ -60,7 +63,7 @@ pub struct CreateGame<'info> {
         init,
         payer = player1,
         space = 8 + 64 + 32 + 32 + 1 + 8 + 1,
-        seeds = [b"game", player1.key().as_ref(), player2.key.as_ref()],
+        seeds = [b"game", player1.key().as_ref(), player2.key().as_ref()],
         bump
     )]
     pub game: Account<'info, GameState>,
@@ -88,6 +91,14 @@ pub struct GameState {
 
 #[derive(AnchorSerialize, AnchorDeserialize, PartialEq, Eq, Clone, Copy)]
 pub enum GameStatus { Active, Draw, WhiteWins, BlackWins }
+
+// Event emitted when a move is made (clients can listen and update UI optimistically)
+#[event]
+pub struct MoveMade {
+    pub from: u8,
+    pub to: u8,
+    pub player: Pubkey,
+}
 
 #[error_code]
 pub enum ErrorCode {
